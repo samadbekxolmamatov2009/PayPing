@@ -5,7 +5,7 @@ import { useAuth } from './AuthContext';
 const OrgContext = createContext(null);
 
 export function OrgProvider({ children }) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [organization, setOrganization] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -27,8 +27,17 @@ export function OrgProvider({ children }) {
   }, [user]);
 
   useEffect(() => {
+    // AuthContext resolves its session asynchronously too; until it does,
+    // `user` can read as null even for someone who is actually logged in.
+    // Reacting to that premature null here is what caused a freshly loaded
+    // page to flash "needsOnboarding" and bounce a logged-in owner back to
+    // /onboarding before the real session had a chance to load.
+    if (authLoading) {
+      setLoading(true);
+      return;
+    }
     reload();
-  }, [reload]);
+  }, [authLoading, reload]);
 
   return (
     <OrgContext.Provider value={{ organization, loading, reload, needsOnboarding: !loading && !organization }}>
