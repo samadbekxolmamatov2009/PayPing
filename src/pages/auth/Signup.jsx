@@ -15,10 +15,17 @@ export default function Signup() {
   async function handleSubmit(e) {
     e.preventDefault();
     setLoading(true);
-    const { error } = await signUp(form.email, form.password, form.fullName);
+    const { data, error } = await signUp(form.email, form.password, form.fullName);
     setLoading(false);
     if (error) {
       toast.error(error.message);
+      return;
+    }
+    if (!data?.session) {
+      toast.success(
+        "Hisobingiz yaratildi! Davom etish uchun emailingizga yuborilgan tasdiqlash havolasini bosing, so'ng tizimga kiring."
+      );
+      navigate('/login');
       return;
     }
     toast.success("Ro'yxatdan o'tish muvaffaqiyatli! Endi biznesingizni sozlaymiz.");

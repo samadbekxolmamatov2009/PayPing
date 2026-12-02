@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Input, Select } from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
@@ -15,7 +15,7 @@ const BUSINESS_TYPES = [
 ];
 
 export default function Onboarding() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { reload } = useOrg();
   const navigate = useNavigate();
   const [form, setForm] = useState({
@@ -26,6 +26,13 @@ export default function Onboarding() {
     language: 'uz',
   });
   const [loading, setLoading] = useState(false);
+
+  if (authLoading) {
+    return <div className="flex h-screen items-center justify-center text-ink-muted">Yuklanmoqda...</div>;
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
