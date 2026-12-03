@@ -19,61 +19,68 @@ async function sendTelegramMessage(chatId: number | string, text: string) {
 }
 
 Deno.serve(async (req) => {
-  // Telegram has no way to sign requests, but it does echo back whatever
-  // secret_token setWebhook was called with, as this header — reject
-  // anything that doesn't carry it so this endpoint can't be driven by
-  // arbitrary internet traffic.
   const expectedSecret = Deno.env.get('TELEGRAM_WEBHOOK_SECRET');
   const gotSecret = req.headers.get('x-telegram-bot-api-secret-token');
   if (expectedSecret && gotSecret !== expectedSecret) {
     return new Response('forbidden', { status: 403 });
   }
 
-  let update: any;
   try {
-    update = await req.json();
-  } catch {
-    return new Response('ok'); // malformed body — still 200 so Telegram stops retrying
-  }
+    const update = await req.json().catch(() => null);
+    const message = update?.message;
+    const text: string | undefined = message?.text;
+    const chatId = message?.chat?.id;
+    console.log('incoming update', JSON.stringify({ text, chatId }));
 
-  const message = update?.message;
-  const text: string | undefined = message?.text;
-  const chatId = message?.chat?.id;
+    if (!text || !chatId) {
+      return new Response('ok');
+    }
 
-  if (!text || !chatId) {
+    const match = text.match(/^\/start\s+([a-zA-Z0-9]+)/);
+    if (!match) {
+      return new Response('ok');
+    }
+    const code = match[1];
+
+    const supabaseUrl = Deno.env.get('SUPABASE_URL');
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? Deno.env.get('SB_SECRET_KEY');
+    console.log('env check', { hasUrl: Boolean(supabaseUrl), hasServiceKey: Boolean(serviceKey) });
+
+    const supabase = createClient(supabaseUrl!, serviceKey!);
+
+    const { data: org, error } = await supabase
+      .from('organizations')
+      .update({ telegram_chat_id: chatId })
+      .eq('telegram_link_code', code)
+      .select('id, name')
+      .maybeSingle();
+
+    console.log('update result', JSON.stringify({ org, error, code }));
+
+    if (error || !org) {
+      try {
+        await sendTelegramMessage(
+          chatId,
+          "Havola eskirgan yoki noto'g'ri. PayPing ilovasidagi Sozlamalar sahifasidan qaytadan urinib ko'ring."
+        );
+      } catch (sendErr) {
+        console.error('failed to send invalid-code reply', sendErr);
+      }
+      return new Response('ok');
+    }
+
+    try {
+      await sendTelegramMessage(
+        chatId,
+        `✅ <b>${org.name}</b> PayPing'ga ulandi!\n\nEndi to'lov muddati yaqinlashgan yoki o'tgan hisob-fakturalar haqida shu yerga eslatma kelib turadi.`
+      );
+    } catch (sendErr) {
+      console.error('org linked but confirmation send failed', sendErr);
+    }
+
     return new Response('ok');
+  } catch (err) {
+    console.error('webhook handler crashed', err);
+    return new Response('ok'); // always 200 so Telegram doesn't hammer retries
   }
-
-  const match = text.match(/^\/start\s+([a-zA-Z0-9]+)/);
-  if (!match) {
-    return new Response('ok');
-  }
-  const code = match[1];
-
-  const supabase = createClient(
-    Deno.env.get('SUPABASE_URL')!,
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-  );
-
-  const { data: org, error } = await supabase
-    .from('organizations')
-    .update({ telegram_chat_id: chatId })
-    .eq('telegram_link_code', code)
-    .select('id, name')
-    .maybeSingle();
-
-  if (error || !org) {
-    await sendTelegramMessage(
-      chatId,
-      "Havola eskirgan yoki noto'g'ri. PayPing ilovasidagi Sozlamalar sahifasidan qaytadan urinib ko'ring."
-    );
-    return new Response('ok');
-  }
-
-  await sendTelegramMessage(
-    chatId,
-    `✅ <b>${org.name}</b> PayPing'ga ulandi!\n\nEndi to'lov muddati yaqinlashgan yoki o'tgan hisob-fakturalar haqida shu yerga eslatma kelib turadi.`
-  );
-
-  return new Response('ok');
 });
