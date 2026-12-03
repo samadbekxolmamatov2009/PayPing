@@ -67,7 +67,11 @@ export default function Reminders() {
 
   async function handleTelegram(invoice) {
     const message = renderReminderMessage(template, { amountMinor: invoice.balance, currency: invoice.currency, dueDate: invoice.due_date });
-    window.open(buildTelegramLink(message), '_blank');
+    // tg:// is a custom protocol, not http(s) — window.open silently fails
+    // on it in several browsers (opens a blank tab instead of handing off
+    // to the installed app). Navigating the current page is what actually
+    // triggers the OS/browser's "open in Telegram?" handoff reliably.
+    window.location.href = buildTelegramLink(message);
     await logReminder(invoice, 'telegram', message);
   }
 

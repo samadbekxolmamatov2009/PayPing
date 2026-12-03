@@ -21,7 +21,13 @@ export function buildWhatsappLink(phone, message) {
 }
 
 export function buildTelegramLink(message) {
-  // Telegram's share deep-link does not support a phone-number target for
-  // non-contacts, so we open the share sheet with the message pre-filled.
-  return `https://t.me/share/url?url=&text=${encodeURIComponent(message)}`;
+  // Telegram has no WhatsApp-style "message this phone number" deep link —
+  // the best any integration can do is open the app's own share sheet,
+  // pre-filled, and let the person pick who to forward it to. The
+  // https://t.me/share/url form routes through telegram.org in a desktop
+  // browser (it only works reliably inside Telegram's own web client), so
+  // use the tg:// scheme instead: on any device that has the Telegram app
+  // installed — the overwhelming majority of this market — the OS hands
+  // this straight to the app instead of opening a browser tab at all.
+  return `tg://msg_url?url=&text=${encodeURIComponent(message)}`;
 }
