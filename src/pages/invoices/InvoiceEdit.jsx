@@ -131,6 +131,7 @@ export default function InvoiceEdit() {
                 className="col-span-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-surface-dark"
                 value={item.quantity}
                 onChange={(e) => updateItem(i, { quantity: e.target.value })}
+                onWheel={(e) => e.target.blur()}
               />
               <input
                 type="number"
@@ -139,6 +140,7 @@ export default function InvoiceEdit() {
                 className="col-span-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-surface-dark"
                 value={item.unit_price_minor}
                 onChange={(e) => updateItem(i, { unit_price_minor: e.target.value })}
+                onWheel={(e) => e.target.blur()}
               />
               <span className="col-span-1 text-right text-sm text-ink-muted">{formatMoney(lineTotals[i])}</span>
               <button type="button" onClick={() => removeItem(i)} className="col-span-1 flex justify-end text-ink-muted hover:text-red-600">
